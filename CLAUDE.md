@@ -49,7 +49,8 @@ filesystem `replace github.com/Zyko0/go-sdl3 => ../go-sdl3-wasm` is seamless.
    backend reads the window size back from the canvas layout size. The
    original `index.html` styled the canvas as a flex container, which collapsed
    it; ours leaves the canvas CSS size to Go.
-   `sdl/canvas_js.go` (fork-only) handles the rest, and is required:
+   `sdl/canvas_js.go` (fork-only; offered upstream as PR #97) handles the
+   rest, and is required:
    - `sizeCanvas` sets the canvas CSS size to the requested window size
      **before** `SDL_CreateWindow`/`SDL_CreateWindowAndRenderer` (and in
      `SetWindowSize`). `Emscripten_CreateWindow` sets the canvas to 1×1 and
@@ -63,7 +64,6 @@ filesystem `replace github.com/Zyko0/go-sdl3 => ../go-sdl3-wasm` is seamless.
    - `fixWindowSize` then corrects SDL's `(int)css_w` truncation (799.99 →
      799) with `SDL_SetWindowSize`, after window creation **and** after
      `CreateRenderer`, which recreates the window to add the OpenGL flag.
-2. **`sdl.RunLoop`**: see Architecture. Upstream adopted the same design.
 2. **`sdl.RunLoop`**: see Architecture. Upstream adopted the same design.
 3. **`cmd/wasmsdl` couldn't find `wasm_exec.js`** under `go run`: it now falls
    back to `go env GOROOT` (fixed both here and upstream).
@@ -91,7 +91,7 @@ registered Go stand-in (`internal/memory_js.go`):
   why `LoadWAV_IO` and `GetKeyboardState` no longer need js-specific versions.
 - **Scalars**: pass `float32`/`float64` **directly**, never `int32(x)`. That
   truncates; upstream shipped it in `iSetRenderScale` and `iRenderDebugText`,
-  and we fixed both. 64-bit integers go in with `internal.NewBigInt` and come
+  and our fix was merged upstream (PR #95, `66777c6`). 64-bit integers go in with `internal.NewBigInt` and come
   back with `internal.GetInt64`/`GetUint64` (`js.Value.Int()` panics on
   BigInt). `size_t` is `i32` on wasm32.
 - **Out-params**: `internal.StackAlloc(n)` then `internal.GetValue(ptr, "i32"|"f32"|"*")`,
@@ -186,13 +186,19 @@ helpers, tools, `sdl.js` and `COVERAGE.md` were taken from upstream wholesale.
 What remains fork-only:
 - canvas sizing, `sdl/canvas_js.go` and its calls in `iCreateWindow`,
   `iCreateWindowAndRenderer`, `iCreateRenderer*`, `iSetWindowSize` (see
-  root-cause bug 1; v0.1.5 shipped without it and broke fractional zoom)
+  root-cause bug 1; v0.1.5 shipped without it and broke fractional zoom).
+  Offered upstream as PR #97 (branch `fix-js-canvas-size`, same code without
+  the "Fork:" comment labels); once merged, take upstream's version.
 - the COOP/COEP headers in `wasmsdl serve`
 - `index.html`
 - `sdl.WaitAnimationFrame` (`sdl/raf_js.go`)
 - the three verification examples and their CI build lines
-- the float-truncation fix in `iSetRenderScale` / `iRenderDebugText`
 - these notes
 
+Upstream `main` was merged again at `66777c6`, which brought in our
+float-truncation fix (PR #95); its comment wording was taken from upstream.
+
 Tags: the fork's `v0.1.2` predates this merge and collides with upstream's
-`v0.1.2`; upstream is at `v0.1.4`, so fork tags continue from `v0.1.5` (the merge) and `v0.1.6` (canvas sizing restored).
+`v0.1.2`; upstream is at `v0.1.4`, so fork tags continue from `v0.1.5` (the
+merge) and `v0.1.6` (canvas sizing restored). The `66777c6` merge changed no
+behaviour, so it has no tag; `v0.1.6` stays current.

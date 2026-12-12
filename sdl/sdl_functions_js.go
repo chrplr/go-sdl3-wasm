@@ -9778,7 +9778,6 @@ func initialize() {
 		if !ok {
 			panic("nil renderer")
 		}
-		// float arguments pass through unchanged: int32() would truncate them.
 		_scaleX := scaleX
 		_scaleY := scaleY
 		ret := js.Global().Get("Module").Call(
@@ -10396,7 +10395,7 @@ func initialize() {
 		defer internal.StackRestore()
 
 		_renderer, _ := internal.GetJSPointer(renderer)
-		// float arguments pass through unchanged: int32() would truncate them.
+		// float32 arguments go through unconverted: int32() truncates them.
 		_x := x
 		_y := y
 		_str := internal.StringOnJSStack(str)
