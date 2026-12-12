@@ -48,13 +48,22 @@ filesystem `replace github.com/Zyko0/go-sdl3 => ../go-sdl3-wasm` is seamless.
 1. **Canvas had no size → 0×0 window → nothing rendered.** SDL's Emscripten
    backend reads the window size back from the canvas layout size. The
    original `index.html` styled the canvas as a flex container, which collapsed
-   it. Our `cmd/wasmsdl/assets/index.html` leaves the canvas CSS size unset, so
-   the layout size follows the element size that SDL sets at window creation.
-   (Until the upstream merge we also forced the CSS size from Go, in
-   `sizeCanvas`; with upstream's SDL build that is unnecessary: verified
-   headless 2026-12-12, a 320×200 window gives a 320×200 canvas with no CSS
-   size set.) Side effect: a window larger than the browser viewport now
-   overflows with scrollbars instead of being squeezed by flexbox.
+   it; ours leaves the canvas CSS size to Go.
+   `sdl/canvas_js.go` (fork-only) handles the rest, and is required:
+   - `sizeCanvas` sets the canvas CSS size to the requested window size
+     **before** `SDL_CreateWindow`/`SDL_CreateWindowAndRenderer` (and in
+     `SetWindowSize`). `Emscripten_CreateWindow` sets the canvas to 1×1 and
+     treats `floor(css_w) != 1` as "the page sizes the canvas". With no CSS
+     size, Chrome measures that canvas as 0.998 px at most fractional device
+     pixel ratios (110% zoom, fractional desktop scaling), so the window came
+     out **0×0 and nothing rendered**. Measured 2026-12-12 at v0.1.5, which had
+     dropped the hook: 0×0 at DPR 0.9, 1.05, 1.1, 1.111, 1.2, 1.333; fine at
+     1, 1.25, 1.5, 1.75, 2, 3. Headless tests at DPR 1 hide this: sweep
+     `--force-device-scale-factor` when touching window creation.
+   - `fixWindowSize` then corrects SDL's `(int)css_w` truncation (799.99 →
+     799) with `SDL_SetWindowSize`, after window creation **and** after
+     `CreateRenderer`, which recreates the window to add the OpenGL flag.
+2. **`sdl.RunLoop`**: see Architecture. Upstream adopted the same design.
 2. **`sdl.RunLoop`**: see Architecture. Upstream adopted the same design.
 3. **`cmd/wasmsdl` couldn't find `wasm_exec.js`** under `go run`: it now falls
    back to `go env GOROOT` (fixed both here and upstream).
@@ -175,6 +184,9 @@ Its implemented set was a strict superset of ours, so the bindings, internal
 helpers, tools, `sdl.js` and `COVERAGE.md` were taken from upstream wholesale.
 
 What remains fork-only:
+- canvas sizing, `sdl/canvas_js.go` and its calls in `iCreateWindow`,
+  `iCreateWindowAndRenderer`, `iCreateRenderer*`, `iSetWindowSize` (see
+  root-cause bug 1; v0.1.5 shipped without it and broke fractional zoom)
 - the COOP/COEP headers in `wasmsdl serve`
 - `index.html`
 - `sdl.WaitAnimationFrame` (`sdl/raf_js.go`)
@@ -183,4 +195,4 @@ What remains fork-only:
 - these notes
 
 Tags: the fork's `v0.1.2` predates this merge and collides with upstream's
-`v0.1.2`; upstream is at `v0.1.4`, so the next fork tag should be ≥ `v0.1.5`.
+`v0.1.2`; upstream is at `v0.1.4`, so fork tags continue from `v0.1.5` (the merge) and `v0.1.6` (canvas sizing restored).
