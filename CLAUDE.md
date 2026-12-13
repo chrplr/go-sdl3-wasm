@@ -57,7 +57,7 @@ filesystem `replace github.com/Zyko0/go-sdl3 => ../go-sdl3-wasm` is seamless.
    (libsdl-org/SDL#16957: round instead of floor; on `main` and the
    `release-3.4.x` branch, not in the `release-3.4.0` tag the blob is built
    from), and applied to our blob by a `sed` in the emscripten Dockerfile
-   (Zyko0/go-sdl3#98, merged into this fork 2026-12-13). Once the Dockerfile's
+   (Zyko0/go-sdl3#98, upstream `628815a`, 2026-12-13). Once the Dockerfile's
    `SDL_VERSION` moves to a 3.4.x release that contains the fix, the `sed`
    becomes a no-op and can go. Headless tests at DPR 1 hide this bug: sweep
    Chrome's `--force-device-scale-factor` when touching window creation
@@ -185,9 +185,6 @@ Its implemented set was a strict superset of ours, so the bindings, internal
 helpers, tools, `sdl.js` and `COVERAGE.md` were taken from upstream wholesale.
 
 What remains fork-only:
-- the canvas-size fix (Zyko0/go-sdl3#98: Dockerfile `sed` + rebuilt
-  `sdl.wasm`), until upstream merges #98; the fork took #98's commits
-  unchanged, so that upstream merge should be clean
 - the COOP/COEP headers in `wasmsdl serve`
 - `index.html`
 - `sdl.WaitAnimationFrame` (`sdl/raf_js.go`)
@@ -196,8 +193,11 @@ What remains fork-only:
 
 Upstream `main` was merged again at `66777c6`, which brought in our
 float-truncation fix (PR #95); its comment wording was taken from upstream.
+And again at `628815a`, upstream's squash of #98, whose commits the fork had
+already merged unchanged: no file changed.
 
 Tags: the fork's `v0.1.2` predates this merge and collides with upstream's
 `v0.1.2`; upstream is at `v0.1.4`, so fork tags continue from `v0.1.5` (the
 merge), `v0.1.6` (Go-side canvas sizing) and `v0.1.7` (#98's SDL-side fix
-replaces it). The `66777c6` merge changed no behaviour, so it has no tag.
+replaces it). The `66777c6` and `628815a` merges changed no behaviour, so
+they have no tag.
