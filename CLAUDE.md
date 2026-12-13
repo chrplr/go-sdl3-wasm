@@ -48,22 +48,23 @@ filesystem `replace github.com/Zyko0/go-sdl3 => ../go-sdl3-wasm` is seamless.
 1. **Canvas had no size → 0×0 window → nothing rendered.** SDL's Emscripten
    backend reads the window size back from the canvas layout size. The
    original `index.html` styled the canvas as a flex container, which collapsed
-   it; ours leaves the canvas CSS size to Go.
-   `sdl/canvas_js.go` (fork-only; offered upstream as PR #97) handles the
-   rest, and is required:
-   - `sizeCanvas` sets the canvas CSS size to the requested window size
-     **before** `SDL_CreateWindow`/`SDL_CreateWindowAndRenderer` (and in
-     `SetWindowSize`). `Emscripten_CreateWindow` sets the canvas to 1×1 and
-     treats `floor(css_w) != 1` as "the page sizes the canvas". With no CSS
-     size, Chrome measures that canvas as 0.998 px at most fractional device
-     pixel ratios (110% zoom, fractional desktop scaling), so the window came
-     out **0×0 and nothing rendered**. Measured 2026-12-12 at v0.1.5, which had
-     dropped the hook: 0×0 at DPR 0.9, 1.05, 1.1, 1.111, 1.2, 1.333; fine at
-     1, 1.25, 1.5, 1.75, 2, 3. Headless tests at DPR 1 hide this: sweep
-     `--force-device-scale-factor` when touching window creation.
-   - `fixWindowSize` then corrects SDL's `(int)css_w` truncation (799.99 →
-     799) with `SDL_SetWindowSize`, after window creation **and** after
-     `CreateRenderer`, which recreates the window to add the OpenGL flag.
+   it; ours leaves the canvas CSS size unset.
+   A second cause hit at fractional device pixel ratios (110% zoom, fractional
+   desktop scaling): `Emscripten_CreateWindow` sets the canvas to 1×1 and
+   treated `floor(css_w) != 1` as "the page sizes the canvas". Chrome measures
+   that canvas as 0.998 px at most such ratios, so the window came out **0×0**
+   (measured: DPR 0.9, 1.05, 1.1, 1.111, 1.2, 1.333). Fixed in SDL itself
+   (libsdl-org/SDL#16957: round instead of floor; on `main` and the
+   `release-3.4.x` branch, not in the `release-3.4.0` tag the blob is built
+   from), and applied to our blob by a `sed` in the emscripten Dockerfile
+   (Zyko0/go-sdl3#98, merged into this fork 2026-12-13). Once the Dockerfile's
+   `SDL_VERSION` moves to a 3.4.x release that contains the fix, the `sed`
+   becomes a no-op and can go. Headless tests at DPR 1 hide this bug: sweep
+   Chrome's `--force-device-scale-factor` when touching window creation
+   (CDP's `Emulation.setDeviceMetricsOverride` does **not** reproduce it).
+   The fork's earlier Go-side workaround (`sdl/canvas_js.go`, offered upstream
+   as PR #97) was removed: with `WINDOW_HIGH_PIXEL_DENSITY` it left a 1×1
+   canvas at DPR 0.9, 1.1, 1.111, 1.333.
 2. **`sdl.RunLoop`**: see Architecture. Upstream adopted the same design.
 3. **`cmd/wasmsdl` couldn't find `wasm_exec.js`** under `go run`: it now falls
    back to `go env GOROOT` (fixed both here and upstream).
@@ -184,11 +185,9 @@ Its implemented set was a strict superset of ours, so the bindings, internal
 helpers, tools, `sdl.js` and `COVERAGE.md` were taken from upstream wholesale.
 
 What remains fork-only:
-- canvas sizing, `sdl/canvas_js.go` and its calls in `iCreateWindow`,
-  `iCreateWindowAndRenderer`, `iCreateRenderer*`, `iSetWindowSize` (see
-  root-cause bug 1; v0.1.5 shipped without it and broke fractional zoom).
-  Offered upstream as PR #97 (branch `fix-js-canvas-size`, same code without
-  the "Fork:" comment labels); once merged, take upstream's version.
+- the canvas-size fix (Zyko0/go-sdl3#98: Dockerfile `sed` + rebuilt
+  `sdl.wasm`), until upstream merges #98; the fork took #98's commits
+  unchanged, so that upstream merge should be clean
 - the COOP/COEP headers in `wasmsdl serve`
 - `index.html`
 - `sdl.WaitAnimationFrame` (`sdl/raf_js.go`)
@@ -200,5 +199,5 @@ float-truncation fix (PR #95); its comment wording was taken from upstream.
 
 Tags: the fork's `v0.1.2` predates this merge and collides with upstream's
 `v0.1.2`; upstream is at `v0.1.4`, so fork tags continue from `v0.1.5` (the
-merge) and `v0.1.6` (canvas sizing restored). The `66777c6` merge changed no
-behaviour, so it has no tag; `v0.1.6` stays current.
+merge), `v0.1.6` (Go-side canvas sizing) and `v0.1.7` (#98's SDL-side fix
+replaces it). The `66777c6` merge changed no behaviour, so it has no tag.
